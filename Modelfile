@@ -1,0 +1,5 @@
+FROM qwen2.5:1.5b
+PARAMETER num_ctx 2048
+PARAMETER temperature 0.3
+PARAMETER num_predict 512
+SYSTEM """請用繁體中文回答。先給結論，再用生活例子說明。遇到專有名詞時解釋意思。資訊不足時請指出缺少的條件。"""

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的第一個本地 AI</title>
+<style>
+body{background:#f2f5ef;color:#172e32;max-width:740px;margin:auto;padding:5vw;font:17px/1.7 system-ui}
+section,header{padding:clamp(16px,4vw,32px);border-radius:20px;background:white;margin:16px 0}
+header{background:#113b3b;color:white}h1,h2{margin:0}h2{font-size:21px}small{color:#a9edbd;letter-spacing:2px}
+select,button{font:inherit;border:0;border-radius:8px;padding:8px;margin:5px;background:#cef4cc;color:#123936;cursor:pointer}
+code{display:block;background:#edf1f5;padding:12px;border-radius:8px;overflow-wrap:anywhere;user-select:all}
+a{color:#076651}label{display:inline-block}strong{color:#acf5c8}
+</style>
+<header><small>LOCAL AI　/　繁體中文入門</small><h1>我的第一個本地 AI</h1>
+<p>選好電腦規格，跟著下方步驟操作。這個頁面可離線使用，安裝和初次下載需要網路。</p>
+<label>系統<select id="os"><option>windows</option><option>mac</option><option>linux</option></select></label>
+<label>記憶體<select id="ram"><option>不確定或少於 8 GB</option><option selected>8 GB</option><option>16 GB</option><option>32 GB 以上</option></select></label>
+<div id="summary"></div></header>
+<main></main>
+<section><h2>遇到困難？</h2>先確認 Ollama 已開啟。回到解壓縮的資料夾，用文字編輯器開啟 <a href="GUIDE.md">GUIDE.md</a> 查看排錯與設定。</section>
+<script>
+const os=document.querySelector('#os'),ram=document.querySelector('#ram'),main=document.querySelector('main')
+function step(title,description,commands=[]){
+ const box=document.createElement('section')
+ box.innerHTML='<h2>'+title+'</h2><p>'+description+'</p>'
+ for(const command of commands){
+  const line=document.createElement('code'),btn=document.createElement('button')
+  line.textContent=command
+  btn.textContent='複製'
+  btn.onclick=async()=>{
+   try{await navigator.clipboard.writeText(command);btn.textContent='已複製'}
+   catch{btn.textContent='請選取上方文字手動複製'}
+  }
+  box.append(line,btn)
+ }
+ main.append(box)
+}
+function render(){
+ const i=ram.selectedIndex,model='qwen2.5:'+['0.5','1.5','3','7'][i]+'b'
+ document.querySelector('#summary').innerHTML='<strong>'+model+'</strong>　下載約 '+['400 MB','1 GB','1.9 GB','4.7 GB'][i]+(i?'，請另留系統運作空間。':'，低記憶體電腦可能無法運行。')
+ main.replaceChildren()
+ step('01　安裝 Ollama','<a target="_blank" rel="noopener" href="https://ollama.com/download/'+os.value+'">開啟官方下載頁 ↗</a>　'+['執行安裝檔，開啟 Ollama，從開始選單搜尋 PowerShell。','將 Ollama 放入應用程式，開啟並安裝命令列工具。按 ⌘ 空白鍵搜尋終端機。','按 Ctrl + Alt + T 開啟終端機。依官方頁面安裝，或參考 README.md 的 Linux 步驟。'][os.selectedIndex])
+ step('02　確認程式已啟動','把指令逐行貼到終端機，每行按 Enter。看到版本號和清單標題就可以繼續。',['ollama --version','ollama list'])
+ step('03　下載模型','等到顯示 success。若中斷，重新執行同一行。',['ollama pull '+model])
+ step('04　開始聊天','在終端機執行這一行。下次從這裡開始即可。',['ollama run '+model])
+ step('05　問第一個問題','看到 >>> 再貼上問題。收到回答後可繼續聊天，或輸入 /bye 離開。',['請用繁體中文，列出三種不用開火的早餐。'])
+ step('06　選用繁中設定','先輸入 /bye。用文字編輯器將 Modelfile 第一行改為 FROM '+model+' 並儲存。在檔案所在資料夾開啟終端機，再逐行執行。',['ollama create my-tw -f Modelfile','ollama run my-tw'])
+}
+os.onchange=ram.onchange=render
+render()
+</script></html>
