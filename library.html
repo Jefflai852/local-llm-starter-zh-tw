@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拾頁 · 私人知識庫</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#183b34;font:16px/1.65 system-ui}header,main{width:min(1120px,92%);margin:auto}header{display:flex;align-items:center;justify-content:space-between;padding:24px 0;border-bottom:1px solid #ccd5cc}b{font-size:22px}small,footer{color:#51675f;font-size:14px;overflow-wrap:anywhere}main{display:grid;grid-template-columns:320px 1fr;gap:24px;margin:32px auto}aside,article,section{min-width:0;padding:24px;background:white;border:1px solid #dce1d8;border-radius:20px}section{background:#143f38;color:white;padding:32px}section small{color:#c8e8c6}h1{font-size:clamp(24px,4vw,36px);margin:10px 0 22px}h2{font-size:18px;margin:0 0 14px}input,button,textarea{font:inherit;border:1px solid #ced8cf;background:white;padding:11px;border-radius:10px;min-width:0}button,summary,label{cursor:pointer}button{background:#c7ee96;border:0;font-weight:bold;color:#143f38}button:hover{filter:brightness(.94)}button:disabled{opacity:.65}form{display:flex;gap:8px;margin-bottom:14px}input[type=text]{flex:1;width:100%}textarea{width:100%;resize:vertical;margin:8px 0}details{margin:16px 0}summary{padding-bottom:8px}#drop{display:block;border:1px dashed #6b9583;padding:18px;text-align:center;border-radius:12px;background:#f3f9f2}article{margin-top:20px;min-height:230px}pre,li{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}li{padding:8px 0;border-bottom:1px solid #eee}ul{padding-left:18px}#msg{color:#994120}footer{margin-top:14px}#refresh{float:right;padding:4px 10px;background:#e9f0e8;font-size:14px}@media(max-width:760px){main{display:flex;flex-direction:column;margin-top:16px}aside{order:2}section,article,aside{padding:18px}form{flex-wrap:wrap}header{padding:16px 0}}
+</style>
+<header><b>▥　拾頁</b><small>●　私人知識庫 ・ 本機模式</small></header>
+<main><aside><button id="refresh">重新整理</button><h2 id="count">我的文件</h2>
+<label id="drop" for="file" tabindex="0">＋ 點選或拖入文件<br><small>UTF-8 TXT / MD · 每份 1 MB 內</small></label><input hidden type="file" id="file" accept=".txt,.md" multiple>
+<details><summary>新增文字筆記</summary><input type="text" id="title" placeholder="筆記名稱" aria-label="筆記名稱"><textarea rows="5" id="note" placeholder="寫低想記住嘅事…" aria-label="筆記內容"></textarea><button id="save">儲存筆記</button></details>
+<div id="msg" role="status"></div><ul id="files"></ul><small>文件儲存於<br><span id="path"></span></small></aside>
+<div><section><small>01　/　查閱筆記</small><h1>今日想搵咩資料？</h1>
+<form><input id="query" type="text" placeholder="例如：幾時做資料備份？" aria-label="搜尋問題" maxlength="300" required><button id="go">搜尋 →</button></form>
+<label><input id="ai" type="checkbox"> 用本機 AI 整理答案</label>　<small>需要 Ollama 及 my-tw</small></section>
+<article><h2>查詢結果</h2><pre id="output" aria-live="polite">加入第一份筆記後，輸入原文關鍵字搜尋。</pre><button id="example">試用示範筆記</button></article>
+<footer>每次搜尋最多顯示三段原文。請核對 AI 回答。修改或刪除文件請到本機資料夾操作。</footer></div></main>
+<script>
+const el=id=>document.getElementById(id)
+async function api(path,data={}){
+ const r=await fetch('/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+ const value=await r.json()
+ if(!r.ok)throw Error(value.error)
+ return value
+}
+async function refresh(){
+ const data=await api('list')
+ el('path').textContent=data.folder
+ el('count').textContent='我的文件 · '+data.files.length
+ el('files').replaceChildren(...data.files.map(name=>{const li=document.createElement('li');li.textContent=name;return li}))
+}
+async function handle(fn){
+ el('msg').textContent=''
+ try{await fn()}catch(e){el('msg').textContent=e.message}
+}
+el('refresh').onclick=()=>handle(refresh)
+el('save').onclick=()=>handle(async()=>{
+ const name=el('title').value.trim()
+ if(!name)throw Error('請填寫筆記名稱')
+ await api('add',{name:name+'.md',content:el('note').value})
+ el('title').value=el('note').value=''
+ el('msg').textContent='已儲存'
+ await refresh()
+})
+async function upload(files){
+ const messages=[]
+ for(const file of files){
+  try{
+   if(file.size>1000000)throw Error('超過 1 MB')
+   const content=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer())
+   await api('add',{name:file.name,content})
+   messages.push(file.name+' 已匯入')
+  }catch(e){messages.push(file.name+' '+e.message)}
+ }
+ el('msg').textContent=messages.join(' · ')
+ await refresh()
+}
+el('file').onchange=e=>{const files=[...e.target.files];e.target.value='';handle(()=>upload(files))}
+el('drop').onkeydown=e=>{if(e.key==='Enter')el('file').click()}
+window.ondragover=e=>e.preventDefault()
+window.ondrop=e=>{e.preventDefault();const files=[...e.dataTransfer.files];handle(()=>upload(files))}
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault()
+ el('go').disabled=true
+ el('output').textContent='搜尋中…'
+ try{el('output').textContent=(await api('search',{question:el('query').value,ai:el('ai').checked})).answer}
+ catch(e){el('output').textContent=e.message}
+ finally{el('go').disabled=false}
+}
+el('example').onclick=()=>{
+ document.querySelector('details').open=true
+ if(!el('title').value&&!el('note').value){
+ el('title').value='示範備份'
+ el('note').value='每星期五下午四點做資料備份。'
+ el('query').value='幾時做資料備份？'
+ }
+ el('title').focus()
+}
+handle(refresh)
+</script></html>
